@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Search millions of books with the Open Library API and keep a reading list.">
+<title>Shelfwise | Online library</title>
+<style>
+:root{--ink:#1d2433;--paper:#eef1f7;--card:#fff;--navy:#27407a;--gold:#b45f06;--line:#cdd5e5;--muted:#4f5a72}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+header{background:var(--navy);color:#fff;padding:.75rem 1rem}
+.wrap{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:.5rem 1rem;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:1.3rem}
+nav{display:flex;gap:.5rem}
+nav button{background:transparent;color:#fff;border:1px solid #fff8;border-radius:8px;padding:.4rem .9rem}
+nav button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:700}
+main{max-width:1100px;margin:auto;padding:1rem}
+.filters{display:grid;gap:.75rem;grid-template-columns:1fr}
+@media(min-width:700px){.filters{grid-template-columns:2fr 1fr 1fr}}
+.filters label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:.2rem}
+.filters input,.filters select{padding:.55rem;border:1px solid #7f8bab;border-radius:8px;background:#fff}
+.grid{list-style:none;padding:0;margin:1rem 0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.book{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.75rem;display:flex;flex-direction:column;gap:.3rem}
+.cover{aspect-ratio:2/3;width:100%;object-fit:cover;background:#dfe5f2;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.85rem;text-align:center;padding:.5rem}
+.book h3{margin:0;font-size:.95rem;line-height:1.25}
+.book h3 button{all:unset;cursor:pointer}
+.book h3 button:hover{text-decoration:underline}
+.book h3 button:focus-visible{outline:3px solid var(--gold)}
+.meta{font-size:.85rem;color:var(--muted)}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:.45rem .8rem;font-weight:600}
+.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.book .btn{margin-top:auto}
+.pager{display:flex;gap:1rem;align-items:center;justify-content:center}
+.pager button:disabled{opacity:.45;cursor:not-allowed}
+.msg{padding:2rem;text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px}
+.msg.error{border-color:#a00020;color:#7a0016}
+.skeleton .cover{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){.skeleton .cover{animation:none}}
+dialog{border:0;border-radius:12px;max-width:min(92vw,560px);width:100%;padding:1.25rem}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.x{float:right;background:none;border:0;font-size:1.5rem}
+.detail{display:grid;gap:1rem;grid-template-columns:110px 1fr}
+.shelf-row{display:flex;gap:.75rem;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:.6rem;margin-bottom:.6rem}
+.shelf-row img,.shelf-row .cover{width:48px;flex:none}
+.shelf-row div.grow{flex:1}
+.admin-form{display:grid;gap:.75rem;max-width:520px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem}
+.admin-form label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:.2rem}
+.admin-form input,.admin-form select,.admin-form textarea{padding:.55rem;border:1px solid #7f8bab;border-radius:8px;background:#fff}
+.admin-form [aria-invalid=true]{border-color:#a00020}
+.err{color:#a00020;font-size:.85rem;min-height:1.1em}
+.ok{color:#14663a;font-weight:600}
+nav .sep{width:1px;background:#fff6;margin:0 .25rem}
+.done{text-decoration:line-through;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Shelfwise</h1>
+  <nav aria-label="Views">
+    <button id="tab-search" aria-pressed="true">Reader: Browse</button>
+    <button id="tab-list" aria-pressed="false">My reading list (<span id="count">0</span>)</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="tab-admin" aria-pressed="false">Admin</button>
+  </nav>
+</div></header>
+
+<main>
+  <section id="browse">
+    <form class="filters" role="search" onsubmit="return false">
+      <label>Search title or author <input type="search" id="q" placeholder="e.g. Kano or Okonkwo"></label>
+      <label>Genre
+        <select id="genre">
+          <option value="">All genres</option><option>Fantasy</option><option>Science fiction</option>
+          <option>Mystery</option><option>Romance</option><option>History</option><option>Poetry</option>
+        </select>
+      </label>
+      <label>Sort
+        <select id="sort">
+          <option value="">Best match</option><option value="title">Title A–Z</option>
+          <option value="author">Author A–Z</option><option value="new">Newest first</option>
+        </select>
+      </label>
+    </form>
+    <p id="status" role="status" aria-live="polite" class="meta"></p>
+    <div id="results"></div>
+    <div class="pager" id="pager"></div>
+  </section>
+  <section id="mylist" hidden>
+    <h2>My reading list</h2>
+    <div id="list"></div>
+  </section>
+
+<section id="admin" hidden>
+  <h2>Admin: manage books</h2>
+  <form id="gate" class="admin-form" novalidate>
+    <label for="pass">Admin passcode (demo passcode: admin123)</label>
+    <input id="pass" type="password" autocomplete="off">
+    <span class="err" id="e-pass"></span>
+    <button class="btn">Sign in</button>
+  </form>
+  <div id="panel" hidden>
+    <form id="add" class="admin-form" novalidate>
+      <label>Title <input id="a-title"><span class="err" id="e-title"></span></label>
+      <label>Author <input id="a-author"><span class="err" id="e-author"></span></label>
+      <label>Genre <select id="a-genre"><option>Fantasy</option><option>Science fiction</option><option>Mystery</option><option>Romance</option><option>History</option><option>Poetry</option></select></label>
+      <label>Year published <input id="a-year" type="number" inputmode="numeric"><span class="err" id="e-year"></span></label>
+      <label>Description <textarea id="a-desc" rows="3"></textarea><span class="err" id="e-desc"></span></label>
+      <button class="btn">Add book</button>
+    </form>
+    <p id="admin-msg" class="ok" role="status"></p>
+    <h3>Books you added (<span id="n-custom">0</span>)</h3>
+    <div id="custom-list"></div>
+    <button class="btn alt" id="signout">Sign out</button>
+  </div>
+</section>
+</main>
+
+<dialog id="detail" aria-labelledby="d-title"></dialog>
+
+<script>
+const LIMIT = 12;
+// Filler data. To use a real API later, replace this with a fetch() call inside search().
+const RAW = [
+ ["The Ember Crown","Mara Okonkwo","Fantasy",2019],["Saltwind Kingdoms","Idris Vale","Fantasy",2021],
+ ["A Lantern for the Dragon","Sunita Rao","Fantasy",2015],["The Thornwood Oath","Ben Adeyemi","Fantasy",2023],
+ ["Moon Smith","Elsa Brandt","Fantasy",2010],["Orbit of Glass","Tomás Ibarra","Science fiction",2022],
+ ["The Last Signal","Amina Bello","Science fiction",2018],["Cold Harvest on Europa","Noah Lindqvist","Science fiction",2020],
+ ["Machines at Dawn","Priya Nair","Science fiction",2012],["Seventh Station","Kofi Mensah","Science fiction",2024],
+ ["Ash on the Ledger","Claire Duval","Mystery",2017],["The Quiet Tenant","Yusuf Danjuma","Mystery",2021],
+ ["Murder at Marina Court","Helen Ross","Mystery",2009],["Nine Keys, No Door","Ravi Menon","Mystery",2023],
+ ["The Clockmaker's Alibi","Ingrid Sato","Mystery",2014],["Harmattan Letters","Zainab Garba","Romance",2020],
+ ["Two Summers in Lisbon","Mateo Silva","Romance",2016],["The Wedding Planner's Rival","Ada Eze","Romance",2022],
+ ["Slow Tea, Fast Heart","Mei Tan","Romance",2011],["Between the Rains","Chidi Obi","Romance",2018],
+ ["Trade Roads of the Sahel","Dr. Halima Sani","History",2013],["The Salt Merchants","Peter Hallam","History",2008],
+ ["Kano: A City in Walls","Dr. Ibrahim Lawal","History",2019],["When Railways Came","Olga Petrova","History",2015],
+ ["Empires of Cloth","Grace Mwangi","History",2021],["Small Hours","Lena Okafor","Poetry",2022],
+ ["Dust and Honey","Samir Haddad","Poetry",2017],["Notes from the Balcony","Joy Eke","Poetry",2012],
+ ["The Rivers Remember","Tunde Bakare","Poetry",2020],["Open Window Sonnets","Anya Frost","Poetry",2005]
+];
+const SEED = RAW.map(([title,author,genre,year],i) => ({
+  key:"b"+i, title, author, genre, year, hue:(i*47)%360,
+  desc:`A made-up ${genre.toLowerCase()} book for testing this app. Replace this text with real descriptions from an API.`
+}));
+// Books added by the admin are stored in localStorage and merged in, newest first.
+let custom = [];
+try { custom = JSON.parse(localStorage.getItem("shelfwise-custom")) || []; } catch { custom = []; }
+const saveCustom = () => { try { localStorage.setItem("shelfwise-custom", JSON.stringify(custom)); } catch {} };
+let BOOKS = [];
+const rebuild = () => { BOOKS = [...custom.map(c => ({...c, custom:true})), ...SEED]; };
+const hueOf = t => [...t].reduce((h,c) => (h*31 + c.charCodeAt(0)) % 360, 7);
+rebuild();
+let dirty = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---- State ----
+let page = 1, books = [], total = 0, reqId = 0;
+
+// ---- Reading list (localStorage): { workKey: {key,title,author,cover,done} } ----
+let shelf = {};
+try { shelf = JSON.parse(localStorage.getItem("shelfwise-list")) || {}; } catch { shelf = {}; }
+const saveShelf = () => { try { localStorage.setItem("shelfwise-list", JSON.stringify(shelf)); } catch {} $("#count").textContent = Object.keys(shelf).length; };
+
+const coverEl = (b, cls="cover") =>
+  `<div class="${cls}" role="img" aria-label="Cover of ${esc(b.title)}" style="background:hsl(${b.hue} 45% 32%);color:#fff;font-weight:600">${esc(b.title)}</div>`;
+
+// ---- Fetch + search ----
+function search(){
+  const id = ++reqId;                           // ignore slow, outdated responses
+  const q = $("#q").value.trim().toLowerCase(), genre = $("#genre").value, sort = $("#sort").value;
+  showLoading();
+  setTimeout(() => {                            // fake network delay so loading state is visible
+    if (id !== reqId) return;
+    try{
+      const r = BOOKS.filter(b => (!genre || b.genre === genre) && (!q || (b.title+" "+b.author).toLowerCase().includes(q)));
+      if (sort === "title") r.sort((a,b)=>a.title.localeCompare(b.title));
+      if (sort === "author") r.sort((a,b)=>a.author.localeCompare(b.author));
+      if (sort === "new") r.sort((a,b)=>b.year-a.year);
+      total = r.length;
+      books = r.slice((page-1)*LIMIT, page*LIMIT);
+      renderResults();
+    }catch(err){
+      $("#status").textContent = ""; $("#pager").innerHTML = "";
+      $("#results").innerHTML = `<div class="msg error" role="alert"><p>Something went wrong loading books.</p><button class="btn" id="retry">Try again</button></div>`;
+    }
+  }, 400);
+}
+function showLoading(){
+  $("#status").textContent = "Loading books…";
+  $("#results").innerHTML = `<ul class="grid skeleton" aria-hidden="true">${'<li class="book"><div class="cover"></div></li>'.repeat(LIMIT)}</ul>`;
+}
+function renderResults(){
+  if (!books.length){
+    $("#status").textContent = "";
+    $("#results").innerHTML = `<div class="msg">No books found. Try a different spelling or genre.</div>`;
+    $("#pager").innerHTML = ""; return;
+  }
+  const pages = Math.ceil(total / LIMIT);
+  $("#status").textContent = `${total.toLocaleString()} books found. Page ${page} of ${pages.toLocaleString()}.`;
+  $("#results").innerHTML = `<ul class="grid">${books.map(b => `
+    <li class="book">
+      ${coverEl(b)}
+      <h3><button data-detail="${esc(b.key)}">${esc(b.title)}</button></h3>
+      <span class="meta">${esc(b.author)}${b.year ? `, ${b.year}` : ""}${b.custom ? " <strong>New</strong>" : ""}</span>
+      <button class="btn ${shelf[b.key]?"alt":""}" data-toggle="${esc(b.key)}" aria-label="${shelf[b.key]?"Remove":"Add"} ${esc(b.title)} ${shelf[b.key]?"from":"to"} reading list">${shelf[b.key]?"Remove":"Add to list"}</button>
+    </li>`).join("")}</ul>`;
+  $("#pager").innerHTML = `
+    <button class="btn alt" id="prev" ${page<=1?"disabled":""}>Previous</button>
+    <span>Page ${page}</span>
+    <button class="btn alt" id="next" ${page>=pages?"disabled":""}>Next</button>`;
+}
+
+// ---- Detail ----
+function showDetail(key){
+  const b = books.find(x=>x.key===key) || shelf[key];
+  const full = BOOKS.find(x=>x.key===key) || {genre:"", desc:"This book is no longer in the library."};
+  const dlg = $("#detail");
+  dlg.innerHTML = `<button class="x" data-close aria-label="Close">×</button>
+    <div class="detail">${coverEl(b)}<div><h2 id="d-title">${esc(b.title)}</h2><p class="meta">${esc(b.author)}, first published ${b.year}<br>${esc(full.genre)}</p><p>${esc(full.desc)}</p>
+    <button class="btn ${shelf[key]?"alt":""}" data-toggle="${esc(key)}">${shelf[key]?"Remove from list":"Add to list"}</button></div></div>`;
+  dlg.showModal();
+}
+
+// ---- Reading list view ----
+function renderList(){
+  const items = Object.values(shelf);
+  $("#list").innerHTML = items.length ? items.map(b => `
+    <div class="shelf-row">
+      ${coverEl(b,"cover")}
+      <div class="grow"><strong class="${b.done?"done":""}">${esc(b.title)}</strong><br><span class="meta">${esc(b.author)}</span></div>
+      <button class="btn alt" data-done="${esc(b.key)}">${b.done?"Mark unread":"Mark as read"}</button>
+      <button class="btn alt" data-toggle="${esc(b.key)}" aria-label="Remove ${esc(b.title)}">Remove</button>
+    </div>`).join("") : `<div class="msg">Your list is empty. Add books from Browse.</div>`;
+}
+function toggle(key){
+  if (shelf[key]) delete shelf[key];
+  else { const b = books.find(x=>x.key===key); if (b) shelf[key] = {key:b.key,title:b.title,author:b.author,year:b.year,hue:b.hue,done:false}; }
+  saveShelf(); renderList();
+  if (!$("#browse").hidden && books.length) renderResults();
+  if ($("#detail").open) showDetail(key);
+}
+
+// ---- Events ----
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.detail) showDetail(t.dataset.detail);
+  if (t.dataset.toggle) toggle(t.dataset.toggle);
+  if (t.dataset.done){ shelf[t.dataset.done].done = !shelf[t.dataset.done].done; saveShelf(); renderList(); }
+  if (t.dataset.close !== undefined) $("#detail").close();
+  if (t.dataset.del){ custom = custom.filter(b => b.key !== t.dataset.del); saveCustom(); rebuild(); dirty = true; $("#admin-msg").textContent = "Book deleted."; renderAdmin(); }
+  if (t.id === "prev"){ page--; search(); }
+  if (t.id === "next"){ page++; search(); }
+  if (t.id === "retry") search();
+});
+let timer;
+$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(()=>{ page=1; search(); }, 400); }); // debounce
+["genre","sort"].forEach(id => $("#"+id).addEventListener("change", () => { page=1; search(); }));
+function tab(view){
+  $("#browse").hidden = view !== "browse"; $("#mylist").hidden = view !== "list"; $("#admin").hidden = view !== "admin";
+  $("#tab-search").setAttribute("aria-pressed", view === "browse");
+  $("#tab-list").setAttribute("aria-pressed", view === "list");
+  $("#tab-admin").setAttribute("aria-pressed", view === "admin");
+  if (view === "list") renderList();
+  if (view === "admin") renderAdmin();
+  if (view === "browse" && dirty){ dirty = false; page = 1; search(); }   // readers see new books
+}
+$("#tab-search").onclick = () => tab("browse");
+$("#tab-list").onclick = () => tab("list");
+$("#tab-admin").onclick = () => tab("admin");
+
+// ---- Admin (demo only: the passcode is visible in the page, so this is not real security) ----
+const isAdmin = () => { try { return sessionStorage.getItem("shelfwise-admin") === "1"; } catch { return false; } };
+function renderAdmin(){
+  $("#gate").hidden = isAdmin(); $("#panel").hidden = !isAdmin();
+  $("#n-custom").textContent = custom.length;
+  $("#custom-list").innerHTML = custom.length ? custom.map(b => `
+    <div class="shelf-row">
+      ${coverEl(b)}
+      <div class="grow"><strong>${esc(b.title)}</strong><br><span class="meta">${esc(b.author)}, ${b.year} (${esc(b.genre)})</span></div>
+      <button class="btn alt" data-del="${esc(b.key)}" aria-label="Delete ${esc(b.title)}">Delete</button>
+    </div>`).join("") : `<div class="msg">You haven't added any books yet.</div>`;
+}
+$("#gate").addEventListener("submit", e => {
+  e.preventDefault();
+  if ($("#pass").value === "admin123"){ try { sessionStorage.setItem("shelfwise-admin","1"); } catch {} $("#pass").value=""; $("#e-pass").textContent=""; renderAdmin(); }
+  else $("#e-pass").textContent = "Wrong passcode. Try again.";
+});
+$("#signout").onclick = () => { try { sessionStorage.removeItem("shelfwise-admin"); } catch {} $("#admin-msg").textContent=""; renderAdmin(); };
+$("#add").addEventListener("submit", e => {
+  e.preventDefault();
+  const title = $("#a-title").value.trim(), author = $("#a-author").value.trim(), desc = $("#a-desc").value.trim();
+  const year = +$("#a-year").value, maxYear = new Date().getFullYear() + 1;
+  const errs = {
+    title: title.length < 2 ? "Enter the book title." : "",
+    author: author.length < 2 ? "Enter the author's name." : "",
+    year: !(year >= 1000 && year <= maxYear) ? `Enter a year between 1000 and ${maxYear}.` : "",
+    desc: desc.length < 10 ? "Write at least 10 characters." : ""
+  };
+  let first;
+  for (const k in errs){
+    const input = $("#a-"+k);
+    $("#e-"+k).textContent = errs[k];
+    input.setAttribute("aria-invalid", !!errs[k]);
+    if (errs[k] && !first) first = input;
+  }
+  if (first){ first.focus(); return; }
+  custom.unshift({ key:"c"+Date.now(), title, author, genre:$("#a-genre").value, year, hue:hueOf(title), desc });
+  saveCustom(); rebuild(); dirty = true;
+  e.target.reset();
+  $("#admin-msg").textContent = `"${title}" added. Readers can now find it in Browse.`;
+  renderAdmin();
+});
+
+saveShelf(); search();
+</script>
+</body>
+</html>

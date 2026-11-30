@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Fresh vegetables from Kano farms, ordered through WhatsApp.">
+<title>Fadama Fresh | Vegetables and fruit delivered in Kano</title>
+<style>
+:root{--ink:#14332a;--leaf:#2f7d4f;--bg:#f5f8f2;--card:#fff;--beet:#a8204e;--line:#d5dfd0;--muted:#51655a;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--beet);outline-offset:2px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+header{background:var(--ink);color:#fff;padding:.75rem 1rem;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:1.25rem}
+.btn{background:var(--leaf);color:#fff;border:0;border-radius:8px;padding:.6rem 1rem;font-weight:600}
+.btn:hover{background:#256640}
+.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.beet{background:var(--beet)}
+.hero{padding:1.5rem 1rem 0;max-width:1100px;margin:auto}
+.hero h2{font-size:clamp(1.6rem,5vw,2.6rem);margin:0 0 .25rem;line-height:1.15}
+.hero p{margin:0 0 1rem;color:var(--muted);max-width:55ch}
+.box{background:#e3efdc;border:1px solid var(--line);border-radius:var(--r);padding:1rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+main{max-width:1100px;margin:auto;padding:1rem}
+.filters{display:grid;gap:.75rem;grid-template-columns:1fr;margin-bottom:1rem}
+@media(min-width:640px){.filters{grid-template-columns:2fr 1fr 1fr auto}}
+.filters label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted);gap:.2rem}
+.filters input[type=search],.filters select,.field input{padding:.55rem;border:1px solid #8aa08f;border-radius:8px;background:#fff}
+.check{flex-direction:row!important;align-items:center;gap:.5rem!important;font-size:1rem!important;color:var(--ink)!important}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));list-style:none;padding:0;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:1rem;display:flex;flex-direction:column;gap:.35rem}
+.card .em{font-size:3rem;line-height:1}
+.card h3{margin:0;font-size:1.05rem}
+.card h3 button{all:unset;cursor:pointer}
+.card h3 button:hover{text-decoration:underline}
+.card h3 button:focus-visible{outline:3px solid var(--beet)}
+.price{font-weight:700}
+.tag{font-size:.8rem;background:#e3efdc;border-radius:99px;padding:.1rem .6rem;align-self:flex-start}
+.card .btn{margin-top:auto}
+.empty{padding:2rem;text-align:center;color:var(--muted)}
+dialog{border:0;border-radius:var(--r);padding:1.25rem;max-width:min(92vw,440px);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog.drawer{margin:0 0 0 auto;height:100%;max-height:100%;border-radius:var(--r) 0 0 var(--r);max-width:min(100vw,420px);overflow:auto}
+.row{display:flex;gap:.5rem;align-items:center;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.qty{display:flex;align-items:center;gap:.4rem}
+.qty button{width:2rem;height:2rem;border:1px solid #8aa08f;background:#fff;border-radius:6px}
+.total{display:flex;justify-content:space-between;font-size:1.2rem;font-weight:700;margin:1rem 0}
+.field{display:flex;flex-direction:column;margin-bottom:.75rem;gap:.2rem}
+.err{color:#a00020;font-size:.85rem;min-height:1.1em}
+.field input[aria-invalid=true]{border-color:#a00020}
+.x{float:right;background:none;border:0;font-size:1.5rem}
+.sr{position:absolute;left:-9999px}
+@media(prefers-reduced-motion:no-preference){.btn{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fadama Fresh</h1>
+  <button class="btn alt" id="open-cart" aria-label="Open cart">Cart (<span id="count">0</span>)</button>
+</header>
+
+<section class="hero">
+  <h2>Fresh vegetables and fruit, at your door.</h2>
+  <p>Prices are in naira. Fill your cart, then send your order on WhatsApp. You pay on delivery.</p>
+  <div class="box">
+    <div><strong>This month's veg box</strong><br><span id="box-info">Loading…</span></div>
+    <button class="btn beet" id="add-box">Add the box to cart</button>
+  </div>
+</section>
+
+<main>
+  <form class="filters" role="search" onsubmit="return false">
+    <label>Search <input type="search" id="q" placeholder="e.g. tomato or mango"></label>
+    <label>Category
+      <select id="cat"><option value="">All</option></select>
+    </label>
+    <label>Max price per unit
+      <select id="price">
+        <option value="">Any price</option><option value="500">Up to ₦500</option>
+        <option value="1000">Up to ₦1,000</option><option value="2000">Up to ₦2,000</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="season"> In season now</label>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <ul class="grid" id="grid"></ul>
+</main>
+
+<dialog id="detail" aria-labelledby="d-title"></dialog>
+
+<dialog id="cart" class="drawer" aria-labelledby="c-title">
+  <button class="x" id="close-cart" aria-label="Close cart">×</button>
+  <h2 id="c-title">Your cart</h2>
+  <div id="lines"></div>
+  <div class="total"><span>Total</span><span id="total">₦0</span></div>
+  <form id="checkout" novalidate>
+    <div class="field"><label for="name">Full name</label><input id="name" autocomplete="name"><span class="err" id="e-name"></span></div>
+    <div class="field"><label for="phone">Phone number</label><input id="phone" inputmode="tel" autocomplete="tel" placeholder="08012345678"><span class="err" id="e-phone"></span></div>
+    <div class="field"><label for="addr">Delivery address</label><input id="addr" autocomplete="street-address"><span class="err" id="e-addr"></span></div>
+    <button class="btn" style="width:100%">Order on WhatsApp</button>
+  </form>
+  <p id="done" role="status"></p>
+</dialog>
+
+<script>
+// ---- Data (swap for a JSON file or API later) ----
+const WA_NUMBER = "2348000000000"; // replace with your own WhatsApp number
+const PRODUCTS = [
+ {id:1,n:"Tomatoes",e:"🍅",c:"Fruiting",p:900,u:"kg",m:[9,10,11,0,1,2,3],d:"Firm, ripe tomatoes for stews and jollof."},
+ {id:2,n:"Bell peppers (tatashe)",e:"🫑",c:"Fruiting",p:1200,u:"kg",m:[8,9,10,11,0,1],d:"Sweet red peppers, good for sauces."},
+ {id:3,n:"Onions",e:"🧅",c:"Roots",p:700,u:"kg",m:[10,11,0,1,2,3],d:"Kano onions, known for their long shelf life."},
+ {id:4,n:"Carrots",e:"🥕",c:"Roots",p:800,u:"kg",m:[10,11,0,1,2],d:"Crunchy carrots from Plateau farms."},
+ {id:5,n:"Cabbage",e:"🥬",c:"Leafy",p:600,u:"head",m:[10,11,0,1,2],d:"Large, tight heads of green cabbage."},
+ {id:6,n:"Spinach (alayyahu)",e:"🥬",c:"Leafy",p:300,u:"bunch",m:[0,1,2,9,10,11],d:"Tender leaves, washed and tied in bunches."},
+ {id:7,n:"Cucumber",e:"🥒",c:"Fruiting",p:500,u:"kg",m:[2,3,4,5,6,7,8],d:"Cool and crisp for salads."},
+ {id:8,n:"Sweet potatoes",e:"🍠",c:"Roots",p:750,u:"kg",m:[8,9,10,11],d:"Orange-flesh sweet potatoes for boiling or frying."},
+ {id:9,n:"Okra",e:"🌿",c:"Fruiting",p:1000,u:"kg",m:[4,5,6,7,8,9],d:"Young pods, picked this week."},
+ {id:10,n:"Green beans",e:"🫛",c:"Fruiting",p:1400,u:"kg",m:[10,11,0,1],d:"Slim, snappy beans."},
+ {id:11,n:"Scotch bonnet (ata rodo)",e:"🌶️",c:"Fruiting",p:1800,u:"kg",m:[8,9,10,11,0],d:"Hot. A little goes a long way."},
+ {id:12,n:"Lettuce",e:"🥗",c:"Leafy",p:400,u:"head",m:[10,11,0,1],d:"Soft green lettuce heads."},
+ {id:13,n:"Mangoes",e:"🥭",c:"Fruit",p:1500,u:"kg",m:[2,3,4,5],d:"Sweet, juicy mangoes. Fake listing for demo."},
+ {id:14,n:"Bananas",e:"🍌",c:"Fruit",p:600,u:"bunch",m:[0,1,2,3,4,5,6,7,8,9,10,11],d:"A ripe bunch, available all year."},
+ {id:15,n:"Watermelon",e:"🍉",c:"Fruit",p:2500,u:"each",m:[1,2,3,4,5],d:"Large and sweet. Great chilled."},
+ {id:16,n:"Oranges",e:"🍊",c:"Fruit",p:900,u:"kg",m:[9,10,11,0,1],d:"Thin-skinned, very juicy oranges."},
+ {id:17,n:"Pineapple",e:"🍍",c:"Fruit",p:1200,u:"each",m:[3,4,5,6,7,8],d:"Golden pineapples, picked ripe."},
+ {id:18,n:"Pawpaw",e:"🍈",c:"Fruit",p:1000,u:"each",m:[0,1,2,3,4,5,6,7,8,9,10,11],d:"Soft orange pawpaw, ready to eat."},
+ {id:19,n:"Apples",e:"🍎",c:"Fruit",p:2000,u:"kg",m:[8,9,10,11],d:"Crisp red apples."}
+];
+const month = new Date().getMonth();
+const inSeason = p => p.m.includes(month);
+const money = n => "₦" + n.toLocaleString("en-NG");
+const $ = s => document.querySelector(s);
+
+// ---- Cart: {productId: quantity}, persisted in localStorage ----
+let cart = {};
+try { cart = JSON.parse(localStorage.getItem("fadama-cart")) || {}; } catch { cart = {}; }
+const save = () => { try { localStorage.setItem("fadama-cart", JSON.stringify(cart)); } catch {} };
+function setQty(id, q){
+  if (q <= 0) delete cart[id]; else cart[id] = Math.min(q, 50);
+  save(); renderCart();
+}
+const cartItems = () => Object.entries(cart).map(([id,q]) => ({p:PRODUCTS.find(x=>x.id==id),q})).filter(i=>i.p);
+const cartTotal = () => cartItems().reduce((s,i)=>s+i.p.p*i.q,0);
+
+// ---- Product list ----
+$("#cat").insertAdjacentHTML("beforeend",[...new Set(PRODUCTS.map(p=>p.c))].map(c=>`<option>${c}</option>`).join(""));
+function filtered(){
+  const q=$("#q").value.trim().toLowerCase(), c=$("#cat").value, max=+$("#price").value, s=$("#season").checked;
+  return PRODUCTS.filter(p => (!q||p.n.toLowerCase().includes(q)) && (!c||p.c===c) && (!max||p.p<=max) && (!s||inSeason(p)));
+}
+function renderGrid(){
+  const list = filtered();
+  $("#status").textContent = list.length ? `${list.length} item${list.length>1?"s":""}` : "";
+  $("#grid").innerHTML = list.length ? list.map(p=>`
+    <li class="card">
+      <span class="em" aria-hidden="true">${p.e}</span>
+      <h3><button data-detail="${p.id}">${p.n}</button></h3>
+      <span class="price">${money(p.p)} per ${p.u}</span>
+      ${inSeason(p)?'<span class="tag">In season</span>':''}
+      <button class="btn" data-add="${p.id}" aria-label="Add ${p.n} to cart">Add to cart</button>
+    </li>`).join("") : `<li class="empty">No items match. Try clearing a filter.</li>`;
+}
+["q","cat","price","season"].forEach(id => $("#"+id).addEventListener("input", renderGrid));
+
+// ---- Weekly box: one of each in-season item under ₦1,000 ----
+const box = PRODUCTS.filter(p => inSeason(p) && p.p <= 1000).slice(0,6);
+$("#box-info").textContent = box.length ? `${box.map(p=>p.n.split(" ")[0]).join(", ")} for ${money(box.reduce((s,p)=>s+p.p,0))}` : "No box this month.";
+$("#add-box").onclick = () => { box.forEach(p => cart[p.id] = (cart[p.id]||0)+1); save(); renderCart(); $("#cart").showModal(); };
+
+// ---- Cart view ----
+function renderCart(){
+  const items = cartItems();
+  $("#count").textContent = items.reduce((s,i)=>s+i.q,0);
+  $("#total").textContent = money(cartTotal());
+  $("#lines").innerHTML = items.length ? items.map(({p,q})=>`
+    <div class="row">
+      <div>${p.e} ${p.n}<br><small>${money(p.p)} per ${p.u}</small></div>
+      <div class="qty">
+        <button data-dec="${p.id}" aria-label="Decrease ${p.n}">−</button>
+        <span aria-live="polite">${q}</span>
+        <button data-inc="${p.id}" aria-label="Increase ${p.n}">+</button>
+        <button data-rm="${p.id}" aria-label="Remove ${p.n}">🗑</button>
+      </div>
+    </div>`).join("") : `<p class="empty">Your cart is empty.</p>`;
+}
+
+// ---- Clicks (event delegation) ----
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  const d = t.dataset;
+  if (d.add) setQty(d.add, (cart[d.add]||0)+1);
+  if (d.inc) setQty(d.inc, cart[d.inc]+1);
+  if (d.dec) setQty(d.dec, cart[d.dec]-1);
+  if (d.rm) setQty(d.rm, 0);
+  if (d.detail) showDetail(+d.detail);
+  if (d.close) $("#detail").close();
+});
+$("#open-cart").onclick = () => $("#cart").showModal();
+$("#close-cart").onclick = () => $("#cart").close();
+
+function showDetail(id){
+  const p = PRODUCTS.find(x=>x.id===id);
+  $("#detail").innerHTML = `
+    <button class="x" data-close="1" aria-label="Close">×</button>
+    <div style="font-size:4rem" aria-hidden="true">${p.e}</div>
+    <h2 id="d-title">${p.n}</h2>
+    <p>${p.d}</p>
+    <p><strong>${money(p.p)} per ${p.u}</strong><br>
+    ${inSeason(p)?"In season now.":"Out of season: may be imported or stored."}</p>
+    <button class="btn" data-add="${p.id}">Add to cart</button>`;
+  $("#detail").showModal();
+}
+
+// ---- Fake checkout with validation ----
+const rules = {
+  name: v => v.trim().split(/\s+/).length >= 2 ? "" : "Enter your first and last name.",
+  phone: v => /^(0|\+?234)[789][01]\d{8}$/.test(v.replace(/\s/g,"")) ? "" : "Enter a valid Nigerian phone number, like 08012345678.",
+  addr: v => v.trim().length >= 8 ? "" : "Enter your full delivery address."
+};
+$("#checkout").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!cartItems().length){ $("#done").textContent = "Add something to your cart first."; return; }
+  let ok = true, first;
+  for (const k in rules){
+    const input = $("#"+k), msg = rules[k](input.value);
+    $("#e-"+k).textContent = msg;
+    input.setAttribute("aria-invalid", !!msg);
+    input.setAttribute("aria-describedby", "e-"+k);
+    if (msg){ ok = false; first = first || input; }
+  }
+  if (!ok){ first.focus(); return; }
+  const lines = cartItems().map(({p,q})=>`${q} x ${p.n} (${money(p.p*q)})`).join("\n");
+  const text = `Hello Fadama Fresh, I would like to order:\n${lines}\nTotal: ${money(cartTotal())}\nName: ${$("#name").value}\nPhone: ${$("#phone").value}\nAddress: ${$("#addr").value}`;
+  window.open(`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  $("#done").textContent = "Your order opened in WhatsApp. Send the message to confirm.";
+});
+
+renderGrid(); renderCart();
+</script>
+</body>
+</html>
